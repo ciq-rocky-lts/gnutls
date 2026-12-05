@@ -1,0 +1,36 @@
+From 19a12d6eb5cc33320270898b6e2756654319ff5d Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Mon, 16 Dec 2024 10:35:51 -0800
+Subject: [PATCH 21/21] Ensure pct_test() is only run in FIPS mode.
+
+https://build.opensuse.org/projects/SUSE:SLE-15-SP6:Update/packages/gnutls/files/gnutls-pct-in-FIPS-only.patch?expand=1
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/nettle/pk.c | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/lib/nettle/pk.c b/lib/nettle/pk.c
+index 712d894..d4c9114 100644
+--- a/lib/nettle/pk.c
++++ b/lib/nettle/pk.c
+@@ -3419,10 +3419,12 @@ wrap_nettle_pk_generate_keys(gnutls_pk_algorithm_t algo,
+ 	params->algo = algo;
+ 
+ #ifdef ENABLE_FIPS140
+-	ret = pct_test(algo, params);
+-	if (ret < 0) {
+-		gnutls_assert();
+-		goto cleanup;
++	if (_gnutls_fips_mode_enabled()) {
++		ret = pct_test(algo, params);
++		if (ret < 0) {
++			gnutls_assert();
++			goto cleanup;
++		}
+ 	}
+ #endif
+ 
+-- 
+2.47.1
+

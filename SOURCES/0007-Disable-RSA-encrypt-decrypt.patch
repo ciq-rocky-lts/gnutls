@@ -1,0 +1,61 @@
+From 7210e37bf50847a62543358e8b6b930ff7fed0f9 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Mon, 18 Mar 2024 17:45:36 -0700
+Subject: [PATCH 07/21] Disable RSA encrypt/decrypt.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/nettle/pk.c | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/lib/nettle/pk.c b/lib/nettle/pk.c
+index a5cedf4..fea861d 100644
+--- a/lib/nettle/pk.c
++++ b/lib/nettle/pk.c
+@@ -701,6 +701,14 @@ static int _wrap_nettle_pk_encrypt(gnutls_pk_algorithm_t algo,
+ 		struct rsa_public_key pub;
+ 		nettle_random_func *random_func;
+ 
++#ifdef ENABLE_FIPS140
++		if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++				(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++			ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++			goto cleanup;
++		}
++#endif
++
+ 		ret = _rsa_params_to_pubkey(pk_params, &pub);
+ 		if (ret < 0) {
+ 			gnutls_assert();
+@@ -767,6 +775,13 @@ static int _wrap_nettle_pk_decrypt(gnutls_pk_algorithm_t algo,
+ 		bigint_t c;
+ 		nettle_random_func *random_func;
+ 
++#ifdef ENABLE_FIPS140
++		if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++				(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++			ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++			goto cleanup;
++		}
++#endif
+ 		_rsa_params_to_privkey(pk_params, &priv);
+ 		ret = _rsa_params_to_pubkey(pk_params, &pub);
+ 		if (ret < 0) {
+@@ -851,6 +866,14 @@ static int _wrap_nettle_pk_decrypt2(gnutls_pk_algorithm_t algo,
+ 		goto fail;
+ 	}
+ 
++#ifdef ENABLE_FIPS140
++	if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++			(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++		ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++		goto fail;
++	}
++#endif
++
+ 	_rsa_params_to_privkey(pk_params, &priv);
+ 	ret = _rsa_params_to_pubkey(pk_params, &pub);
+ 	if (ret < 0) {
+-- 
+2.47.1
+

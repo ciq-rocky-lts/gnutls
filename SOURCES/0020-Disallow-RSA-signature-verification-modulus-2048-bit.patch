@@ -1,0 +1,75 @@
+From 9ca34b133fd0c71f76cf22331c5c49d6a53eb7e4 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Wed, 11 Dec 2024 10:22:17 -0800
+Subject: [PATCH 20/21] Disallow RSA signature verification modulus < 2048
+ bits.
+
+https://build.opensuse.org/projects/SUSE:SLE-15-SP6:Update/packages/gnutls/files/gnutls-FIPS-rsa-min-2048.patch?expand=1
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/nettle/pk.c        |  3 +--
+ tests/fips-rsa-sizes.c | 19 ++++---------------
+ 2 files changed, 5 insertions(+), 17 deletions(-)
+
+diff --git a/lib/nettle/pk.c b/lib/nettle/pk.c
+index 53b48bc..712d894 100644
+--- a/lib/nettle/pk.c
++++ b/lib/nettle/pk.c
+@@ -1756,8 +1756,7 @@ static int _wrap_nettle_pk_verify(gnutls_pk_algorithm_t algo,
+ 			 * SigVer; it is checked in _pkcs1_rsa_verify_sig in
+ 			 * lib/pubkey.c.
+ 			 */
+-		if (unlikely(bits < 2048 && bits != 1024 && bits != 1280 &&
+-			     bits != 1536 && bits != 1792)) {
++		if (unlikely(bits < 2048)) {
+ 			not_approved = true;
+ 		}
+ 
+diff --git a/tests/fips-rsa-sizes.c b/tests/fips-rsa-sizes.c
+index d134a35..61a76d3 100644
+--- a/tests/fips-rsa-sizes.c
++++ b/tests/fips-rsa-sizes.c
+@@ -250,35 +250,24 @@ void doit(void)
+ 
+ 	assert(gnutls_fips140_context_init(&fips_context) == 0);
+ 
+-	/* 512-bit RSA: no generate, no sign, no verify */
+ 	generate_unsuccessfully(&privkey, &pubkey, 512);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+-	/* 512-bit RSA again (to be safer about going in and out of FIPS) */
+ 	generate_unsuccessfully(&privkey, &pubkey, 512);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+-	/* 600-bit RSA: no generate, no sign, no verify */
+ 	generate_unsuccessfully(&privkey, &pubkey, 600);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+-
+-	/* 768-bit RSA not-an-exception: nogenerate, nosign, verify */
+ 	generate_unsuccessfully(&privkey, &pubkey, 768);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+-	/* 1024-bit RSA exception: nogenerate, nosign, verify */
+ 	generate_unsuccessfully(&privkey, &pubkey, 1024);
+-	nosign_verify(privkey, pubkey);
+-	/* 1280-bit RSA exception: nogenerate, nosign, verify */
++	sign_verify_unsuccessfully(privkey, pubkey);
+ 	generate_unsuccessfully(&privkey, &pubkey, 1280);
+-	nosign_verify(privkey, pubkey);
+-	/* 1500-bit RSA not-an-exception: nogenerate, nosign, noverify */
++	sign_verify_unsuccessfully(privkey, pubkey);
+ 	generate_unsuccessfully(&privkey, &pubkey, 1500);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+-	/* 1536-bit RSA exception: nogenerate, nosign, verify */
+ 	generate_unsuccessfully(&privkey, &pubkey, 1536);
+-	nosign_verify(privkey, pubkey);
+-	/* 1792-bit RSA exception: nogenerate, nosign, verify */
++	sign_verify_unsuccessfully(privkey, pubkey);
+ 	generate_unsuccessfully(&privkey, &pubkey, 1792);
+-	nosign_verify(privkey, pubkey);
+-	/* 2000-bit RSA not-an-exception: nogenerate, nosign, noverify */
++	sign_verify_unsuccessfully(privkey, pubkey);
+ 	generate_unsuccessfully(&privkey, &pubkey, 2000);
+ 	sign_verify_unsuccessfully(privkey, pubkey);
+ 
+-- 
+2.47.1
+

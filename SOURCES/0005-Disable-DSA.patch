@@ -1,0 +1,62 @@
+From 8bf55710a2496af0320617e039f1c48873c41484 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Tue, 20 May 2025 17:47:11 -0700
+Subject: [PATCH 05/21] Disable DSA.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/nettle/pk.c | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/lib/nettle/pk.c b/lib/nettle/pk.c
+index 01764d6..23e3135 100644
+--- a/lib/nettle/pk.c
++++ b/lib/nettle/pk.c
+@@ -1255,6 +1255,14 @@ static int _wrap_nettle_pk_sign(gnutls_pk_algorithm_t algo,
+ 		void *random_ctx;
+ 		nettle_random_func *random_func;
+ 
++#ifdef ENABLE_FIPS140
++		if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++				(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++			ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++			goto cleanup;
++		}
++#endif
++
+ 		/* DSA is currently being defined as sunset with the
+ 			 * current draft of FIPS 186-5 */
+ 		not_approved = true;
+@@ -1667,6 +1675,14 @@ static int _wrap_nettle_pk_verify(gnutls_pk_algorithm_t algo,
+ 		struct dsa_signature sig;
+ 		bigint_t y;
+ 
++#ifdef ENABLE_FIPS140
++		if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++				(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++			ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++			goto cleanup;
++		}
++#endif
++
+ 		/* DSA is currently being defined as sunset with the
+ 			 * current draft of FIPS 186-5 */
+ 		not_approved = true;
+@@ -2686,6 +2702,14 @@ wrap_nettle_pk_generate_keys(gnutls_pk_algorithm_t algo,
+ 			struct dsa_params pub;
+ 			mpz_t x, y;
+ 
++#ifdef ENABLE_FIPS140
++			if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++					(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++				ret = gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++				goto cleanup;
++			}
++#endif
++
+ 			/* DSA is currently being defined as sunset with the
+ 			 * current draft of FIPS 186-5 */
+ 			not_approved = true;
+-- 
+2.47.1
+

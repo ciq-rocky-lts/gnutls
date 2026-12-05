@@ -1,0 +1,52 @@
+From c19b1da9f4ec0246ee69db6d985738a1e6da24d4 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Tue, 10 Dec 2024 16:56:06 -0800
+Subject: [PATCH 19/21] Ensure gnutls_hash_fast() correctly sets the state to
+ APPROVED.
+
+https://build.opensuse.org/projects/SUSE:SLE-15-SP6:Update/packages/gnutls/files/gnutls-FIPS-gnutls_hash_fast-SLI.patch?expand=1
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/crypto-api.c  | 2 ++
+ tests/fips-test.c | 4 ++--
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/lib/crypto-api.c b/lib/crypto-api.c
+index 365dcd9..f1f33ce 100644
+--- a/lib/crypto-api.c
++++ b/lib/crypto-api.c
+@@ -969,6 +969,8 @@ int gnutls_hash_fast(gnutls_digest_algorithm_t algorithm, const void *ptext,
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_ERROR);
+ 	} else if (not_approved) {
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_NOT_APPROVED);
++	} else {
++		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_APPROVED);
+ 	}
+ 
+ 	return ret;
+diff --git a/tests/fips-test.c b/tests/fips-test.c
+index 5721340..4c4d2e6 100644
+--- a/tests/fips-test.c
++++ b/tests/fips-test.c
+@@ -689,7 +689,7 @@ void doit(void)
+ 	}
+ 	hashed_data.data = hash;
+ 	hashed_data.size = 32;
+-	FIPS_POP_CONTEXT(INITIAL);
++	FIPS_POP_CONTEXT(APPROVED);
+ 
+ 	/* Create a signature with ECDSA and SHA256 (2-pass API); not-approved */
+ 	FIPS_PUSH_CONTEXT();
+@@ -750,7 +750,7 @@ void doit(void)
+ 	}
+ 	hashed_data.data = hash;
+ 	hashed_data.size = 20;
+-	FIPS_POP_CONTEXT(INITIAL);
++	FIPS_POP_CONTEXT(APPROVED);
+ 
+ 	/* Create a signature with ECDSA and SHA1 (2-pass API); not-approved */
+ 	FIPS_PUSH_CONTEXT();
+-- 
+2.47.1
+

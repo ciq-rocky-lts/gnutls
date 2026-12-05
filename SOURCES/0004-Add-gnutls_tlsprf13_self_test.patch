@@ -1,0 +1,118 @@
+From d94fda4243aa0e15e2dd0ca0d8bd987ec5ddae05 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Mon, 18 Mar 2024 15:51:04 -0700
+Subject: [PATCH 04/21] Add gnutls_tlsprf13_self_test().
+
+Re-written from FIPS_selftest_tls13() in OpenSSL.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/crypto-selftests.c          | 42 +++++++++++++++++++++++++++++++++
+ lib/fips.c                      |  6 +++++
+ lib/includes/gnutls/self-test.h |  1 +
+ lib/libgnutls.map               |  1 +
+ 4 files changed, 50 insertions(+)
+
+diff --git a/lib/crypto-selftests.c b/lib/crypto-selftests.c
+index ba2db6d..bdcb19c 100644
+--- a/lib/crypto-selftests.c
++++ b/lib/crypto-selftests.c
+@@ -29,6 +29,7 @@
+ #include "errors.h"
+ #include "random.h"
+ #include "crypto.h"
++#include <nettle/sha2.h>
+ #include <nettle/sha3.h>
+ 
+ #define STR(tag, tag_size, val) \
+@@ -3332,6 +3333,47 @@ static int test_tlsprf(gnutls_mac_algorithm_t mac,
+ 	return 0;
+ }
+ 
++/*
++ * Rewritten from FIPS_selftest_tls13() in OpenSSL.
++ */
++
++int gnutls_tlsprf13_self_test(void)
++{
++	int ret;
++	uint8_t hmac[SHA256_DIGEST_SIZE];
++	uint8_t tls13_kdf_psk[] = {
++		0xF8, 0xAF, 0x6A, 0xEA, 0x2D, 0x39, 0x7B, 0xAF,
++		0x29, 0x48, 0xA2, 0x5B, 0x28, 0x34, 0x20, 0x06,
++		0x92, 0xCF, 0xF1, 0x7E, 0xEE, 0x91, 0x65, 0xE4,
++		0xE2, 0x7B, 0xAB, 0xEE, 0x9E, 0xDE, 0xFD, 0x05
++	};
++	const uint8_t tls13_kdf_early_secret[] = {
++		0x15, 0x3B, 0x63, 0x94, 0xA9, 0xC0, 0x3C, 0xF3,
++		0xF5, 0xAC, 0xCC, 0x6E, 0x45, 0x5A, 0x76, 0x93,
++		0x28, 0x11, 0x38, 0xA1, 0xBC, 0xFA, 0x38, 0x03,
++		0xC2, 0x67, 0x35, 0xDD, 0x11, 0x94, 0xD2, 0x16
++	};
++
++	ret = gnutls_hmac_fast(GNUTLS_MAC_SHA256,
++				"",             /* key */
++				0,              /* keylen */
++				tls13_kdf_psk,  /* data to hash */
++				sizeof(tls13_kdf_psk),/* length of data to hash */
++				hmac);          /* output */
++	if (ret < 0) {
++		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
++	}
++
++	if (memcmp(hmac, tls13_kdf_early_secret, sizeof(hmac)) != 0) {
++		_gnutls_debug_log
++		    ("TLS1_3-PRF: MAC-%s test vector failed!\n",
++		     gnutls_mac_get_name(GNUTLS_MAC_SHA256));
++
++		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
++	}
++	return 0;
++}
++
+ /*-
+  * gnutls_tlsprf_self_test:
+  * @flags: GNUTLS_SELF_TEST_FLAG flags
+diff --git a/lib/fips.c b/lib/fips.c
+index ebfdddd..67c111e 100644
+--- a/lib/fips.c
++++ b/lib/fips.c
+@@ -627,6 +627,12 @@ int _gnutls_fips_perform_self_checks2(void)
+ 		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
+ 	}
+ 
++	/* TLS1_3-PRF */
++	ret = gnutls_tlsprf13_self_test();
++	if (ret < 0) {
++		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
++	}
++
+ 	if (_gnutls_rnd_ops.self_test == NULL) {
+ 		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
+ 	}
+diff --git a/lib/includes/gnutls/self-test.h b/lib/includes/gnutls/self-test.h
+index c695a8d..bd1e31f 100644
+--- a/lib/includes/gnutls/self-test.h
++++ b/lib/includes/gnutls/self-test.h
+@@ -37,5 +37,6 @@ int gnutls_pk_self_test(unsigned flags, gnutls_pk_algorithm_t pk);
+ int gnutls_hkdf_self_test(unsigned flags, gnutls_mac_algorithm_t mac);
+ int gnutls_pbkdf2_self_test(unsigned flags, gnutls_mac_algorithm_t mac);
+ int gnutls_tlsprf_self_test(unsigned flags, gnutls_mac_algorithm_t mac);
++int gnutls_tlsprf13_self_test(void);
+ 
+ #endif /* GNUTLS_SELF_TEST_H */
+diff --git a/lib/libgnutls.map b/lib/libgnutls.map
+index 87907f8..48a15d9 100644
+--- a/lib/libgnutls.map
++++ b/lib/libgnutls.map
+@@ -1441,6 +1441,7 @@ GNUTLS_FIPS140_3_4 {
+ 	gnutls_hkdf_self_test;
+ 	gnutls_pbkdf2_self_test;
+ 	gnutls_tlsprf_self_test;
++	gnutls_tlsprf13_self_test;
+ 	#for FIPS140-2 validation
+ 	drbg_aes_reseed;
+ 	drbg_aes_init;
+-- 
+2.47.1
+

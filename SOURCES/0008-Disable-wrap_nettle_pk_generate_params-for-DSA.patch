@@ -1,0 +1,33 @@
+From 0c7ac1c511052021be1a09b8d81641764b6c50f7 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Thu, 13 Jun 2024 13:55:14 -0700
+Subject: [PATCH 08/21] Disable wrap_nettle_pk_generate_params() for DSA.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/nettle/pk.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/lib/nettle/pk.c b/lib/nettle/pk.c
+index fea861d..69e2590 100644
+--- a/lib/nettle/pk.c
++++ b/lib/nettle/pk.c
+@@ -2075,6 +2075,15 @@ static int wrap_nettle_pk_generate_params(gnutls_pk_algorithm_t algo,
+ 
+ 	switch (algo) {
+ 	case GNUTLS_PK_DSA:
++#ifdef ENABLE_FIPS140
++		{
++			if ((_gnutls_get_lib_state() != LIB_STATE_SELFTEST) &&
++					(_gnutls_fips_mode_enabled() == GNUTLS_FIPS140_STRICT)) {
++				return gnutls_assert_val(GNUTLS_E_UNWANTED_ALGORITHM);
++			}
++		}
++		FALLTHROUGH;
++#endif
+ 	case GNUTLS_PK_DH: {
+ 		struct dsa_params pub;
+ 		struct dss_params_validation_seeds cert;
+-- 
+2.47.1
+

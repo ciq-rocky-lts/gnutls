@@ -1,0 +1,29 @@
+From 70be627744d127427d168edba2a72743bd097fc1 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Tue, 10 Dec 2024 12:40:09 -0800
+Subject: [PATCH 17/21] Add FIPS_MODULE_NAME to --fips140-mode output.
+
+Now outputs name and version. Ensure there is a ':'
+character after name and version for easy parsing.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ src/cli.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/cli.c b/src/cli.c
+index 35736b8..e0277dd 100644
+--- a/src/cli.c
++++ b/src/cli.c
+@@ -1636,6 +1636,8 @@ static void cmd_parser(int argc, char **argv)
+ 	if (HAVE_OPT(FIPS140_MODE)) {
+ 		if (gnutls_fips140_mode_enabled() != 0) {
+ 			fprintf(stderr, "library is in FIPS140-3 mode\n");
++			fprintf(stderr, "FIPS module name: %s\n", FIPS_MODULE_NAME);
++			fprintf(stderr, "Version: %s\n", gnutls_FIPS_show_version_service());
+ 			exit(0);
+ 		}
+ 		fprintf(stderr, "library is NOT in FIPS140-3 mode\n");
+-- 
+2.47.1
+

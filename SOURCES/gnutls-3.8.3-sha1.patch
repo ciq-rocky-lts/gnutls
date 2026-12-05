@@ -1,0 +1,185 @@
+From 60d6336f7e1d3ba67131d2f2f676527790a7a33f Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Wed, 20 Aug 2025 13:26:07 -0700
+Subject: [PATCH] Mark use of SHA-1 as NON-APPROVED in FIPS.
+
+NB. SHA-1 is still ALLOWED, but if used sets the FIPS context state to
+NON_APPROVED.
+
+Change reviewed by Lab.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/fips.c        |  6 ------
+ lib/fips.h        | 10 ++++++++--
+ lib/secrets.c     | 15 ++++++++++++++-
+ tests/fips-test.c | 10 +++++-----
+ tests/kdf-api.c   |  1 -
+ 5 files changed, 27 insertions(+), 15 deletions(-)
+
+diff --git a/lib/fips.c b/lib/fips.c
+index a8a41ed..11fed88 100644
+--- a/lib/fips.c
++++ b/lib/fips.c
+@@ -552,12 +552,6 @@ int _gnutls_fips_perform_self_checks2(void)
+ 		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
+ 	}
+ 
+-	/* MAC (includes message digest test) */
+-	ret = gnutls_mac_self_test(0, GNUTLS_MAC_SHA1);
+-	if (ret < 0) {
+-		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
+-	}
+-
+ 	ret = gnutls_mac_self_test(0, GNUTLS_MAC_SHA224);
+ 	if (ret < 0) {
+ 		return gnutls_assert_val(GNUTLS_E_SELF_TEST_ERROR);
+diff --git a/lib/fips.h b/lib/fips.h
+index ad1a835..1ec3a3f 100644
+--- a/lib/fips.h
++++ b/lib/fips.h
+@@ -81,7 +81,6 @@ inline static bool
+ is_mac_algo_hmac_approved_in_fips(gnutls_mac_algorithm_t algo)
+ {
+ 	switch (algo) {
+-	case GNUTLS_MAC_SHA1:
+ 	case GNUTLS_MAC_SHA256:
+ 	case GNUTLS_MAC_SHA384:
+ 	case GNUTLS_MAC_SHA512:
+@@ -116,6 +115,10 @@ inline static bool is_mac_algo_approved_in_fips(gnutls_mac_algorithm_t algo)
+ 
+ inline static bool is_mac_algo_allowed_in_fips(gnutls_mac_algorithm_t algo)
+ {
++	if (algo == GNUTLS_MAC_SHA1) {
++		/* SHA1 is allowed but not approved in FIPS140-3 */
++		return true;
++	}
+ 	return is_mac_algo_approved_in_fips(algo);
+ }
+ 
+@@ -123,7 +126,6 @@ inline static bool
+ is_mac_algo_approved_for_pbkdf2_in_fips(gnutls_mac_algorithm_t algo)
+ {
+ 	switch (algo) {
+-	case GNUTLS_MAC_SHA1:
+ 	case GNUTLS_MAC_SHA256:
+ 	case GNUTLS_MAC_SHA384:
+ 	case GNUTLS_MAC_SHA512:
+@@ -199,6 +201,10 @@ is_digest_algo_approved_for_sign_in_fips(gnutls_digest_algorithm_t algo)
+ inline static bool
+ is_digest_algo_allowed_for_sign_in_fips(gnutls_digest_algorithm_t algo)
+ {
++	if (algo == GNUTLS_DIG_SHA1) {
++		/* SHA1 is allowed but not approved in FIPS140-3 */
++		return true;
++	}
+ 	return is_digest_algo_approved_for_sign_in_fips(algo);
+ }
+ 
+diff --git a/lib/secrets.c b/lib/secrets.c
+index a0b12a6..a060aa3 100644
+--- a/lib/secrets.c
++++ b/lib/secrets.c
+@@ -69,18 +69,25 @@ int _tls13_update_secret(gnutls_session_t session, const uint8_t *key,
+ 	gnutls_datum_t _key;
+ 	gnutls_datum_t salt;
+ 	int ret;
++	bool not_approved = false;
+ 
+ 	_key.data = (void *)key;
+ 	_key.size = key_size;
+ 	salt.data = (void *)session->key.proto.tls13.temp_secret;
+ 	salt.size = session->key.proto.tls13.temp_secret_size;
+ 
++	if (!is_mac_algo_approved_in_fips(session->security_parameters.prf->id)) {
++		not_approved = true;
++	}
+ 	ret = _gnutls_hkdf_extract(session->security_parameters.prf->id, &_key,
+ 				   &salt, session->key.proto.tls13.temp_secret);
+ 	if (ret < 0)
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_ERROR);
+-	else
++	else if (not_approved) {
++		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_NOT_APPROVED);
++	} else {
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_APPROVED);
++	}
+ 
+ 	return ret;
+ }
+@@ -134,6 +141,7 @@ int _tls13_expand_secret2(const mac_entry_st *prf, const char *label,
+ 	gnutls_datum_t key;
+ 	gnutls_datum_t info;
+ 	int ret;
++	bool not_approved = false;
+ 
+ 	if (unlikely(label_size >= sizeof(tmp) - 6))
+ 		return gnutls_assert_val(GNUTLS_E_INVALID_REQUEST);
+@@ -164,11 +172,16 @@ int _tls13_expand_secret2(const mac_entry_st *prf, const char *label,
+ 	info.data = str.data;
+ 	info.size = str.length;
+ 
++	if (!is_mac_algo_approved_in_fips(prf->id)) {
++		not_approved = true;
++	}
+ 	ret = _gnutls_hkdf_expand(prf->id, &key, &info, out, out_size);
+ 	if (ret < 0) {
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_ERROR);
+ 		gnutls_assert();
+ 		goto cleanup;
++	} else if (not_approved) {
++		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_NOT_APPROVED);
+ 	} else {
+ 		_gnutls_switch_fips_state(GNUTLS_FIPS140_OP_APPROVED);
+ 	}
+diff --git a/tests/fips-test.c b/tests/fips-test.c
+index 4c4d2e6..fa767ec 100644
+--- a/tests/fips-test.c
++++ b/tests/fips-test.c
+@@ -718,7 +718,7 @@ void doit(void)
+ 	if (ret < 0) {
+ 		fail("gnutls_privkey_sign_data2 failed\n");
+ 	}
+-	FIPS_POP_CONTEXT(ERROR);
++	FIPS_POP_CONTEXT(NOT_APPROVED);
+ 
+ 	/* Verify a signature created with ECDSA and SHA-1; not approved */
+ 	FIPS_PUSH_CONTEXT();
+@@ -735,10 +735,10 @@ void doit(void)
+ 	FIPS_PUSH_CONTEXT();
+ 	ret = gnutls_privkey_sign_data(privkey, GNUTLS_DIG_SHA1, 0, &data,
+ 				       &signature);
+-	if (ret == 0) {
+-		fail("gnutls_privkey_sign_data succeeded - should fail\n");
++	if (ret < 0) {
++		fail("gnutls_privkey_sign_data failed\n");
+ 	}
+-	FIPS_POP_CONTEXT(ERROR);
++	FIPS_POP_CONTEXT(NOT_APPROVED);
+ 	gnutls_free(signature.data);
+ 
+ 	/* Create a SHA1 hashed data for 2-pass signature API; not a
+@@ -750,7 +750,7 @@ void doit(void)
+ 	}
+ 	hashed_data.data = hash;
+ 	hashed_data.size = 20;
+-	FIPS_POP_CONTEXT(APPROVED);
++	FIPS_POP_CONTEXT(NOT_APPROVED);
+ 
+ 	/* Create a signature with ECDSA and SHA1 (2-pass API); not-approved */
+ 	FIPS_PUSH_CONTEXT();
+diff --git a/tests/kdf-api.c b/tests/kdf-api.c
+index 9685243..f1a51cd 100644
+--- a/tests/kdf-api.c
++++ b/tests/kdf-api.c
+@@ -108,7 +108,6 @@ inline static bool
+ is_mac_algo_hmac_approved_in_fips(gnutls_mac_algorithm_t algo)
+ {
+ 	switch (algo) {
+-	case GNUTLS_MAC_SHA1:
+ 	case GNUTLS_MAC_SHA256:
+ 	case GNUTLS_MAC_SHA384:
+ 	case GNUTLS_MAC_SHA512:
+-- 
+2.47.3
+

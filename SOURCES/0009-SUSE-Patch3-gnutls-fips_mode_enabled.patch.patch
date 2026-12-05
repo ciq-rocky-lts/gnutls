@@ -1,0 +1,50 @@
+From 43f7325a6385c15bf3f551784de09c93960f27b8 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Wed, 4 Sep 2024 15:39:52 -0700
+Subject: [PATCH 09/21] SUSE: Patch3: gnutls-fips_mode_enabled.patch
+
+Slight modification - one hunk already applied.
+---
+ lib/fips.c | 12 +-----------
+ 1 file changed, 1 insertion(+), 11 deletions(-)
+
+diff --git a/lib/fips.c b/lib/fips.c
+index 67c111e..c287291 100644
+--- a/lib/fips.c
++++ b/lib/fips.c
+@@ -52,7 +52,6 @@ struct gnutls_fips140_context_st {
+ #include <dlfcn.h>
+ 
+ #define FIPS_KERNEL_FILE "/proc/sys/crypto/fips_enabled"
+-#define FIPS_SYSTEM_FILE "/etc/system-fips"
+ 
+ /* We provide a per-thread FIPS-mode so that an application
+  * can use gnutls_fips140_set_mode() to override a specific
+@@ -69,7 +68,7 @@ static int _skip_integrity_checks = 0;
+  */
+ unsigned _gnutls_fips_mode_enabled(void)
+ {
+-	unsigned f1p = 0, f2p;
++	unsigned f1p = 0;
+ 	FILE *fd;
+ 	const char *p;
+ 	unsigned ret;
+@@ -126,15 +125,6 @@ unsigned _gnutls_fips_mode_enabled(void)
+ 		goto exit;
+ 	}
+ 
+-	f2p = !access(FIPS_SYSTEM_FILE, F_OK);
+-	if (f2p != 0) {
+-		/* a funny state where self tests are performed
+-		 * and ignored */
+-		_gnutls_debug_log("FIPS140-2 ZOMBIE mode enabled\n");
+-		ret = GNUTLS_FIPS140_SELFTESTS;
+-		goto exit;
+-	}
+-
+ 	ret = GNUTLS_FIPS140_DISABLED;
+ 	goto exit;
+ 
+-- 
+2.47.1
+

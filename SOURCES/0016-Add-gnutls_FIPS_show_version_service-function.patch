@@ -1,0 +1,72 @@
+From 6191232311792743131acffc3075b0b60440ede2 Mon Sep 17 00:00:00 2001
+From: Jeremy Allison <jallison@ciq.com>
+Date: Wed, 21 May 2025 17:52:54 -0700
+Subject: [PATCH 16/21] Add gnutls_FIPS_show_version_service() function.
+
+Signed-off-by: Jeremy Allison <jallison@ciq.com>
+---
+ lib/global.c                    | 14 ++++++++++++++
+ lib/includes/gnutls/gnutls.h.in |  2 ++
+ lib/libgnutls.map               |  8 ++++++++
+ 3 files changed, 24 insertions(+)
+
+diff --git a/lib/global.c b/lib/global.c
+index f614d1a..ee18cd4 100644
+--- a/lib/global.c
++++ b/lib/global.c
+@@ -495,6 +495,20 @@ const char *gnutls_check_version(const char *req_version)
+ 	return NULL;
+ }
+ 
++/**
++ * gnutls_FIPS_show_version_service:
++ *
++ * Returns: The version string of the release
++  **/
++const char *gnutls_FIPS_show_version_service(void)
++{
++#ifdef FIPS_MODULE_VERSION
++	return FIPS_MODULE_VERSION;
++#else
++	return "No FIPS version specified";
++#endif
++}
++
+ static void _CONSTRUCTOR lib_init(void)
+ {
+ 	int ret;
+diff --git a/lib/includes/gnutls/gnutls.h.in b/lib/includes/gnutls/gnutls.h.in
+index 1634b7d..4b39f19 100644
+--- a/lib/includes/gnutls/gnutls.h.in
++++ b/lib/includes/gnutls/gnutls.h.in
+@@ -3287,6 +3287,8 @@ int gnutls_fips140_pop_context(void);
+ 
+ int gnutls_fips140_run_self_tests(void);
+ 
++const char *gnutls_FIPS_show_version_service(void);
++
+ /**
+  * gnutls_transport_ktls_enable_flags_t:
+  * @GNUTLS_KTLS_RECV: ktls enabled for recv function.
+diff --git a/lib/libgnutls.map b/lib/libgnutls.map
+index 48a15d9..4d4d81e 100644
+--- a/lib/libgnutls.map
++++ b/lib/libgnutls.map
+@@ -1432,6 +1432,14 @@ GNUTLS_3_8_2
+ 	*;
+ } GNUTLS_3_8_1;
+ 
++GNUTLS_3_8_3
++{
++ global:
++	gnutls_FIPS_show_version_service;
++ local:
++	*;
++} GNUTLS_3_8_2;
++
+ GNUTLS_FIPS140_3_4 {
+   global:
+ 	gnutls_cipher_self_test;
+-- 
+2.47.1
+

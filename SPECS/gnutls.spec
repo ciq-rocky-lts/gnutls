@@ -13,7 +13,7 @@ print(string.sub(hash, 0, 16))
 }
 
 Version: 3.8.3
-Release: 4.2%{?dist}
+Release: 4.3%{?dist}
 # not upstreamed
 Patch: gnutls-3.2.7-rpath.patch
 Patch: gnutls-3.7.2-enable-intel-cet.patch
@@ -110,6 +110,10 @@ Patch16: gnutls-3.8.3-CVE-2026-42011.patch
 Patch17: gnutls-3.8.3-CVE-2026-42009.patch
 # CVE-2026-42012 - adapted from Rocky Linux: https://git.rockylinux.org/staging/src-rhel/rpms/gnutls/-/raw/c9/SOURCES/gnutls-3.8.10-CVE-2026-42012-url-san-cn.patch (context lines adapted to the target tree)
 Patch18: gnutls-3.8.3-CVE-2026-42012.patch
+# CVE-2026-5260 - verbatim from Rocky Linux: https://git.rockylinux.org/staging/rpms/gnutls/-/raw/r9/SOURCES/gnutls-3.8.10-CVE-2026-5260-p11-rsa-overread.patch
+Patch19: gnutls-3.8.3-CVE-2026-5260.patch
+# CVE-2026-42013 - verbatim from Rocky Linux: https://git.rockylinux.org/staging/rpms/gnutls/-/raw/r9/SOURCES/gnutls-3.8.10-CVE-2026-42013-oversized-san.patch
+Patch20: gnutls-3.8.3-CVE-2026-42013.patch
 
 # Wildcard bundling exception https://fedorahosted.org/fpc/ticket/174
 Provides: bundled(gnulib) = 20130424
@@ -427,6 +431,10 @@ make check %{?_smp_mflags} GNUTLS_SYSTEM_PRIORITY_FILE=/dev/null XFAIL_TESTS="$x
 %endif
 
 %changelog
+* Tue Dec 08 2026 pmp <packager@ciq.com> - 3.8.3-4.3
+- Fix CVE-2026-5260
+- Fix CVE-2026-42013
+
 * Tue Dec 08 2026 pmp <packager@ciq.com> - 3.8.3-4.2
 - Fix CVE-2026-33845
 - Fix CVE-2026-33846
